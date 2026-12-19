@@ -93,3 +93,36 @@ test("ending the activity actually being handed off to does cancel its own hando
   advance(islandMotion.group.handoff * 1000 + 1);
   assert.equal(store.getSnapshot().expanded, null, "there is nothing left to expand");
 });
+
+test("long-pressing another activity during a handoff leaves the group visible afterwards", () => {
+  const { clock, advance } = createTestClock();
+  const store = createIslandStore({ clock, motion: () => islandMotion });
+  store.api.start({ id: "a", group: "news" });
+  store.api.start({ id: "b", group: "news" });
+  store.api.start({ id: "timer" });
+  store.api.update("b", { alert: true });
+  assert.equal(store.getSnapshot().handoff, "news");
+
+  store.press("pill");
+  advance(islandMotion.press.decide * 1000 + 1);
+  store.release();
+  advance(islandMotion.group.window * 1000);
+  assert.deepEqual(store.getSnapshot().expanded, { id: "timer", reason: "user" });
+  store.api.end("timer");
+  assert.equal(store.api.presentation, "compact");
+  assert.equal(store.getSnapshot().handoff, null);
+});
+
+test("ending a long-pressed activity cancels its expansion before its id is reused", () => {
+  const { clock, advance } = createTestClock();
+  const store = createIslandStore({ clock, motion: () => islandMotion });
+  const old = store.api.start({ id: "upload" });
+  store.press("pill");
+  advance(islandMotion.press.decide * 1000 + 1);
+  store.release();
+  old.end();
+  store.api.start({ id: "upload" });
+  advance(islandMotion.longPress * 1000);
+  assert.equal(store.api.presentation, "compact");
+  assert.equal(store.getSnapshot().pressed, null);
+});
