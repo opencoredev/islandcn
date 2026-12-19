@@ -298,6 +298,11 @@ export const createIslandStore = (options: { clock: IslandClock; motion: () => I
       pendingContent.get(id)?.();
       if (!snapshot.activities.some((a) => a.id === id)) return;
       const ending = snapshot.activities.find((a) => a.id === id);
+      const endingPress = holding?.activityId === id;
+      if (endingPress) {
+        cancelHold();
+        holding = null;
+      }
       const wasExpanded = snapshot.expanded?.id === id;
       const expanded = wasExpanded ? null : snapshot.expanded;
       // An activity handed to mid-handoff that ends calls the handoff off.
@@ -308,7 +313,15 @@ export const createIslandStore = (options: { clock: IslandClock; motion: () => I
       // activity happened to end while that handoff was still pending.
       if (wasExpanded || handingTo) clearAlert();
       const front = Object.fromEntries(Object.entries(snapshot.front).filter(([, forward]) => forward !== id));
-      commit({ ...snapshot, activities: snapshot.activities.filter((a) => a.id !== id), expanded, front, handoff: handingTo ? null : snapshot.handoff });
+      commit({
+        ...snapshot,
+        activities: snapshot.activities.filter((a) => a.id !== id),
+        expanded,
+        front,
+        handoff: handingTo ? null : snapshot.handoff,
+        pressed: endingPress ? null : snapshot.pressed,
+        joining: endingPress ? null : snapshot.joining,
+      });
     },
     expand(id) {
       // Default: the primary activity among those on show.
@@ -388,7 +401,7 @@ export const createIslandStore = (options: { clock: IslandClock; motion: () => I
           holding = null;
           pressTimers = [];
           clearAlert();
-          commit({ ...snapshot, pressed: null, joining: null, expanded: { id: activity.id, reason: "user" } }, due);
+          commit({ ...snapshot, pressed: null, joining: null, handoff: null, expanded: { id: activity.id, reason: "user" } }, due);
         }),
       );
     },
